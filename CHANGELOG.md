@@ -2,6 +2,23 @@
 
 本仓遵循 [SemVer](https://semver.org/lang/zh-CN/)：使用者可见的行为变化才升主版本/次版本，纯内部重构走修订号。
 
+## [0.5.7] - 2026-11-09
+
+### 修复（使用者可见）
+
+- **宿主 API 变了不再拖崩 profile**：服务端启动先探测 `ctx.effect` 与 `webServer.register`
+  （服务名可被 `DSH_ECOSYSTEM_PANEL_WEBSERVER_SERVICE` 覆盖），缺了打一行
+  `[@kira905/dsh-ecosystem-panel] 宿主缺 <API>（版本可能不匹配），本插件已跳过，不影响其它插件`
+  后整插件 no-op；`ctx.effect` 里注册 `/state` 路由失败也改成 warn + 清理
+  （此前会 rethrow，同样能连累整个 profile）。客户端只依赖 `ctx.effect`，缺失时同样一行 warn + no-op。
+- **服务名覆盖真正生效**：取 web server 改走 `ctx.get(服务名)` → `ctx[服务名]` 两级兜底。
+  过去写死 `ctx.webServer`，设了覆盖环境变量反而取不到服务。
+
+### 影响面
+
+宿主 API 齐全时行为与 0.5.6 一致（原有 124 条测试全绿，新增 `scripts/test-fail-soft.mjs` 20 条）。
+**无需迁移动作**。
+
 ## [0.5.6] - 2026-11-09
 
 ### Changed
