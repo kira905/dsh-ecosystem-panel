@@ -4,7 +4,7 @@
 > **一个只读的「生态体检」面板插件**：bundle / patch / skill / 升级 / 解耦，一屏看完。
 >
 > ### 它解决什么
-> 装了十几个插件之后，"到底挂上了没、有没有重复挂、谁的补丁和谁打架"会变成玄学。这个面板只做一件事：把六类体检结果摊在一屏上，**全是只读**，不会替你改任何东西。首屏还有 SWR 与周期预热（旧值先出、不转圈），以及一页脚 SLI 告诉你"这屏数据多久之前采的"。
+> 装了十几个插件之后，"到底挂上了没、有没有重复挂、谁的补丁和谁打架"会变成玄学。这个面板只做一件事：把各组体检结果摊在一屏上，**全是只读**，不会替你改任何东西。首屏还有 SWR 与周期预热（旧值先出、不转圈），以及一页脚 SLI 告诉你"这屏数据多久之前采的"。
 >
 > ### 一条命令跑起来
 > ```powershell
@@ -13,7 +13,7 @@
 > 装完在侧边栏进入面板；不用改 `cordis.patch.yml`（DSH 读的插件挂载清单）。
 >
 > ### 它长什么样
-> 一屏六组卡片（每个插件一行状态 + 一句诊断理由），页脚一行采样时间与耗时。⚠️ 本仓**暂无截图**。
+> 一屏多组卡片（分组按 `lib/state.js` 源清单，现 8 组 / 7 个标签；每个插件一行状态 + 一句诊断理由），页脚一行采样时间与耗时。⚠️ 本仓**暂无截图**。
 
 > ### 它不附带什么（先看清楚，省得装完失望）
 >
@@ -74,7 +74,7 @@ GET /api/dsh-ecosystem-panel/state
 本组件是「[ops-handoff-design](https://github.com/kira905/ops-handoff-design)」所述运维体系的一个实现，
 设计依据（对应文档仓约定的固定四问）：
 
-- **它为什么存在、边界在哪** → 见《只读监控面板的设计纪律》**§1 面板要回答的问题**、**§2 显示纪律（不可探测 + 原因）**；本组件的六类体检正是那份纪律的一次落地
+- **它为什么存在、边界在哪** → 见《只读监控面板的设计纪律》**§1 面板要回答的问题**、**§2 显示纪律（不可探测 + 原因）**；本组件的分组体检正是那份纪律的一次落地
 - **首屏怎么取数（SWR / 周期预热 / 分片 + 单飞 + 超时预算 + 局部降级）** → 见《只读监控面板的设计纪律》**§3.2「处置：分片 + TTL + 单飞 + 超时预算」**（**TTL = 300 s** 的出处就在这一节：「复用既有五分钟节奏，不新增定时作业」）；同篇 §3.2 末尾「缓存只走 TTL + 单飞、不加 HTTP 缓存协商」也是本实现的取舍依据（见本 README §5.1）
 - **它与宿主版本的兼容区间** → 见《多机交接与云中继》**§4.5「兼容性要求」**（另见本 README 第 6 节「兼容性」）
 - **本组件特有的坑与实测** → 见本 README「已知限制」一节；另见《只读监控面板的设计纪律》**§7 设计教训汇总**（三次"静默不报"的来历）
@@ -86,7 +86,7 @@ GET /api/dsh-ecosystem-panel/state
 
 ---
 
-## 1. 它看什么（六类 + 一个可选类）
+## 1. 它看什么（分组按 `lib/state.js` 源清单；现 8 组 / 7 个标签 + 1 个可选类）
 
 | 类目 | 数据来源 | 判定 | 数据缺失时 |
 |---|---|---|---|
@@ -96,7 +96,8 @@ GET /api/dsh-ecosystem-panel/state
 | ④ **技能** | 数据根下 `skills/*/SKILL.md` 的 frontmatter | 缺 `name` / `description`、frontmatter 解析失败 | 目录不存在 ⇒ 报 `skillsDirOk=false` |
 | ⑤ **升级体检** | 本地实体版本 + npm registry 最新版（24h 文件缓存）+ 你的规则表文案 | 颜色由**外部只读 CLI** 判定；本面板只渲染（拿不到就显示「档位不可用」+ 原因，**绝不猜颜色**） | 没配 CLI ⇒ 每行 `unknown` + 原因 |
 | ⑥ **解耦健康** | **你提供的外部检查脚本**（动态 import 复用其导出函数，不复制判定） | R1 静态 import 宿主符号 = 🔴；动态导入/依赖未归零 = 🟡 | 没配脚本 ⇒ 一条 🟡 + 配置指引 |
-| ⑦ **跨表准入一致性**（可选） | **你提供的外部校验器** | 三态显式枚举 `ok / fail / unavailable`；`asOf` 缺失即判 `unavailable` | 没配 ⇒ `unavailable`（**不是** 0/0/0 绿） |
+| ⑦ **客户端装配**（`group=client`） | profile 的 `package.json`（`dsh.profile.bundles`）+ 各包实体 `package.json` 的 `dsh.client` / `exports["./client"]` + 包自带 `dsh.bundle.patch` 的 `insert` 名称 | 组合列表里的包在 `node_modules` 里找不到实体、包自带 patch 的 `name` 与真名不一致、声明了 `dsh.client` 但产物缺失或没导出 `./client` = 🔴 | `profile` 源读不到 ⇒ 整组 `unavailable`（`deps: ['profile']`），**不显示绿色** |
+| ⑧ **跨表准入一致性**（可选） | **你提供的外部校验器** | 三态显式枚举 `ok / fail / unavailable`；`asOf` 缺失即判 `unavailable` | 没配 ⇒ `unavailable`（**不是** 0/0/0 绿） |
 
 **设计红线（贯穿全仓）**：读不到的东西一律显示「不可探测 + 原因」，**绝不显示 0、绝不假装全绿**。
 面板 meta 里还带一份**配置来源自证**（每个配置键到底是从 CLI / 环境变量 / 配置文件 / 自动探测 / 默认值
@@ -133,7 +134,7 @@ npm install @kira905/dsh-ecosystem-panel --prefix "<数据根>/profiles/web"
 #   "<数据根>/profiles/web/node_modules/@kira905/dsh-ecosystem-panel"
 
 # ② 注册：profile 的 package.json 里
-#      "dependencies": 加一条  "@kira905/dsh-ecosystem-panel": "0.5.0"
+#      "dependencies": 加一条  "@kira905/dsh-ecosystem-panel": "^0.5.7"
 #      "dsh.profile.bundles": 数组里加 "@kira905/dsh-ecosystem-panel"
 
 # ③ 重启 DSH（本插件没有热加载），然后打开 GUI：侧边栏齿轮上方应出现面板按钮
@@ -143,7 +144,7 @@ npm install @kira905/dsh-ecosystem-panel --prefix "<数据根>/profiles/web"
 
 ```bash
 node "<数据根>/profiles/web/node_modules/@kira905/dsh-ecosystem-panel/scripts/verify-state.mjs"
-# 终端里应打印六类结果 + 配置来源自证
+# 终端里应打印各组结果 + 配置来源自证
 ```
 
 > 包已发布到 npm（`@kira905/dsh-ecosystem-panel`）：`npm install` 只装它自己（`dependencies` 为空，
@@ -203,7 +204,7 @@ DSH_ECOSYSTEM_PANEL_CONFIG=/path/to/my.config.json   # 指向你抄过去改的�
 ### 4.3 降级语义（重要）
 
 - **没配 ≠ 没有**：③ 未配清单时显示「未配置 ⇒ 不可判定」，不会显示"0 个补丁全绿"；
-  ⑥⑦ 与 ⑤ 同理（都带配置指引）。
+  ⑥⑧ 与 ⑤ 同理（都带配置指引）。
 - **抓不到**：宿主首页抓不到 boot 清单时，① 只把"未知"标黄，并把抓取错误原文放进 `meta.bootError`。
 - **停用**：确实不需要某一类，就把它写进 `disabledGroups` —— 面板会显示一条「已按配置停用」的提示项
   （比静默消失更清楚，且不计入汇总）。
@@ -211,7 +212,7 @@ DSH_ECOSYSTEM_PANEL_CONFIG=/path/to/my.config.json   # 指向你抄过去改的�
 
 ## 5. 界面
 
-- 六类各占一张标签卡（Tab），Tab 上的小圆点 = 该类最差状态（红 > 黄 > 绿）
+- 每组各占一张标签卡（Tab），Tab 上的小圆点 = 该类最差状态（红 > 黄 > 绿）
 - 点「刷新」会重新取数；`GET /state?refresh=1` 强制重查 npm 最新版（否则 24h 缓存）；
   `GET /state?refresh=all` 整屏丢缓存重取（排障用，别日常按）
 - 颜色：🟢 正常 / 🟡 风险或不可判定 / 🔴 异常（比如 patch insert 的实体缺失）
@@ -261,9 +262,9 @@ DSH_ECOSYSTEM_PANEL_CONFIG=/path/to/my.config.json   # 指向你抄过去改的�
 
 | 宿主主包线 | 状态 | 依据 |
 |---|---|---|
-| **`0.2.0-rc.2`** | ✅ **已端到端实测（2026-10-16）** | **本版 `peerDependencies` 声明的区间基线**：在隔离实例（独立数据根 + 端口 3090）上真装真跑 —— 本仓 `scripts/verify-state.mjs`（只读六类体检）**rc=0 跑通**，读到了该实例的数据根与配置来源；客户端半 `client.js` 出现在实例启动 HTML 的插件资源清单里 |
-| `0.2.x` 后续版本 | ⚠️ **未实测，不作承诺**（区间上界 `<0.3.0`） | — |
-| `0.1.1-rc.2` / `0.1.5` 线 | ⚠️ 历史静态核对（**本版起 `peerDependencies` 不再声明 0.1.x**） | 见 `v0.4.3` 及之前的本节 |
+| **`0.2.0-rc.2`** | ✅ **已端到端实测（2026-10-16）** | **实测基线**（本版不声明 `peerDependencies`；只有 `engines.node = ">=18.17"`，**没有 `engines.dsh`**）：在隔离实例（独立数据根 + 端口 3090）上真装真跑 —— 本仓 `scripts/verify-state.mjs`（只读全组体检）**rc=0 跑通**，读到了该实例的数据根与配置来源；客户端半 `client.js` 出现在实例启动 HTML 的插件资源清单里 |
+| `0.2.x` 后续版本 | ⚠️ **未实测，不作承诺**（本仓不声明任何宿主区间 —— `engines.dsh` 不存在） | — |
+| `0.1.1-rc.2` / `0.1.5` 线 | ⚠️ 历史静态核对（**本版不声明 `peerDependencies`**，该字段 0.5.1 起已移除） | 见 `v0.4.3` 及之前的本节 |
 | ⚠️ 升级体检 / 解耦健康 两卡的**读数** | ⚠️ **未在 0.2.0 实例上校准** | 0.1.5 起客户端资源改成"名册制 + 合并 URL"，两卡是否读全未验证 —— **最可能的表现是读数偏保守，不是崩溃** |
 | 其它 | ❓ 未知 | 需自测 |
 
@@ -273,7 +274,7 @@ DSH_ECOSYSTEM_PANEL_CONFIG=/path/to/my.config.json   # 指向你抄过去改的�
 2. **boot 清单靠抓宿主首页**的内联 `__DSH_BOOT__` 段 —— 宿主若改了这个投影，① 的"加载状态"就变成未知（黄）。
 3. **③ 的判定完全取决于你给的清单**：本仓**不内嵌**任何环境的补丁清单，清单写错就会报错。
 4. **⑤ 的颜色不来自本面板**：它来自你配置的档位 CLI（唯一判定源）。本面板只渲染，绝不猜颜色。
-5. **⑥⑦ 依赖外部脚本**，本仓不带这些脚本；未配置时对应类目只会显示降级提示。
+5. **⑥⑧ 依赖外部脚本**，本仓不带这些脚本；未配置时对应类目只会显示降级提示。
 6. **升级体检会访问 npm registry**（`registry.npmjs.org`），结果缓存 24h；离线时显示"远端查询失败"并继续用缓存。
 7. **只读**：面板没有任何写操作入口（唯一写文件的是升级体检自己的缓存）。
 8. **前端只支持 web platform**（`dsh.client.inject` 为空，不依赖任何 client 包）。
@@ -284,7 +285,7 @@ DSH_ECOSYSTEM_PANEL_CONFIG=/path/to/my.config.json   # 指向你抄过去改的�
 
 ```
 lib/index.js          服务端：注册只读 route + 起预热器（route 与预热共用同一条取数车道）
-lib/state.js          六类聚合逻辑 + **数据源清单（参数化）** + 首屏装配（每个数据源都走配置层 + 显式降级）
+lib/state.js          分组聚合逻辑 + **数据源清单（参数化）** + 首屏装配（每个数据源都走配置层 + 显式降级）
 lib/fetch-lane.js     取数车道：TTL 缓存 + SWR / 单飞 / 超时预算 / 局部降级 / SLI 计数
 lib/warmup.js         周期预热（缺省关；三个环境变量口；缺省只预热纯本地五源）
 lib/upgrade.js        ⑤ 升级体检（本地事实 + npm 缓存 → 外部只读 CLI → 渲染）
@@ -314,13 +315,13 @@ node scripts/test-warmup-negctl.mjs # 首屏三件之②：预热阴性对照（
 node scripts/test-singleflight.mjs  # 首屏三件之③：单飞
 node scripts/test-degrade.mjs       # 首屏三件之③：分片 + 超时预算 + 局部降级
 node scripts/sim-selfcheck.mjs --since <commit>   # 新文件行级同源度（< 50% 通过）
-node scripts/verify-state.mjs       # 对当前实例只读体检（打印六类 + 配置来源 + 三桶命中率）
+node scripts/verify-state.mjs       # 对当前实例只读体检（打印各组 + 配置来源 + 三桶命中率）
 # 或者一把梭：
 npm run test:all
 ```
 
 `test-fixture.mjs` 会现场造一个最小数据根（假 profile / 假插件实体 / 假技能 / 四个外部工具 stub），
-断言六类都能跑出结果，并专门验证「缺数据必显式降级」。
+断言各组都能跑出结果，并专门验证「缺数据必显式降级」。
 
 ## 10. 相关组件
 

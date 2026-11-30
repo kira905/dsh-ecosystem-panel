@@ -4,7 +4,7 @@
 > **A read-only ecosystem health panel plugin**: bundle / patch / skill / upgrade / decoupling, all in one view.
 >
 > ### What it solves
-> With a dozen plugins installed, questions like "did it actually mount, is it mounted twice, whose patch is fighting whose" turn into folklore. This panel does exactly one thing: lay six kinds of diagnosis on a single screen, **all read-only** — it never changes anything for you. The first paint uses SWR plus periodic warm-up (show the old value immediately instead of spinning), and a footer SLI tells you how old the data is.
+> With a dozen plugins installed, questions like "did it actually mount, is it mounted twice, whose patch is fighting whose" turn into folklore. This panel does exactly one thing: lay every diagnostic group on a single screen, **all read-only** — it never changes anything for you. The first paint uses SWR plus periodic warm-up (show the old value immediately instead of spinning), and a footer SLI tells you how old the data is.
 >
 > ### Run it in one command
 > ```powershell
@@ -13,7 +13,7 @@
 > Then open the panel from the sidebar; no `cordis.patch.yml` editing.
 >
 > ### What it looks like
-> Six card groups (one row per plugin with a one-line diagnosis) plus a footer with sample time and duration. ⚠️ **No screenshot yet.**
+> Card groups per the source list in `lib/state.js` (8 groups / 7 labels today; one row per plugin with a one-line diagnosis) plus a footer with sample time and duration. ⚠️ **No screenshot yet.**
 
 ---
 
@@ -42,7 +42,7 @@ This component is one implementation of the operational system described in
 [ops-handoff-design](https://github.com/kira905/ops-handoff-design), with the design basis
 (the fixed four questions that documentation repository defines):
 
-- **Why it exists and where its boundary is** → see *Design Discipline for a Read-Only Monitoring Panel* **§1 the questions the panel must answer**, **§2 display discipline (not probeable + reason)**; this component's six checks are one landing of that discipline
+- **Why it exists and where its boundary is** → see *Design Discipline for a Read-Only Monitoring Panel* **§1 the questions the panel must answer**, **§2 display discipline (not probeable + reason)**; this component's grouped checks are one landing of that discipline
 - **How the first screen fetches (SWR / periodic warmup / sharding + single-flight + timeout budget + partial degradation)** → see *Design Discipline for a Read-Only Monitoring Panel* **§3.2 "response: sharding + TTL + single-flight + timeout budget"** (**TTL = 300 s** comes from that section: "reuse the existing five-minute rhythm, add no scheduled job"); the same section's rule "caching goes through TTL + single-flight only, no HTTP cache negotiation" is also why this implementation skips ETag/304 (see §5.1 below)
 - **Its compatibility window with the host** → see *Multi-machine Handoff and Cloud Relay* **§4.5 "compatibility requirements"** (see also §6 "Compatibility" in this README)
 - **This component's own pitfalls and measurements** → the "Known limitations" section of this README; see also *Design Discipline for a Read-Only Monitoring Panel* **§7 summary of design lessons** (where the three cases of "silently not reporting" came from)
@@ -56,7 +56,7 @@ This component is one implementation of the operational system described in
 
 ---
 
-## 1. What it looks at (six classes plus one optional one)
+## 1. What it looks at (groups per the `lib/state.js` source list; 8 groups / 7 labels today, plus 1 optional class)
 
 | Class | Data source | Judgement | When data is missing |
 |---|---|---|---|
@@ -66,7 +66,8 @@ This component is one implementation of the operational system described in
 | ④ **skills** | the frontmatter of `skills/*/SKILL.md` under the data root | missing `name` / `description`, frontmatter parse failure | the directory does not exist ⇒ reports `skillsDirOk=false` |
 | ⑤ **upgrade check** | local entity versions + the latest npm registry version (24 h file cache) + the wording of your rule table | the colour is decided by an **external read-only CLI**; this panel only renders it (when that is unavailable it shows "tier unavailable" + the reason, and **never guesses a colour**) | no CLI configured ⇒ `unknown` on every row + the reason |
 | ⑥ **decoupling health** | **the external check script you supply** (reused by dynamic `import` of its exported function — the judgement is not copied) | R1 static import of a host symbol = red; dynamic import / dependencies not driven to zero = yellow | no script configured ⇒ one yellow row + configuration guidance |
-| ⑦ **cross-table admission consistency** (optional) | **the external validator you supply** | three states, explicitly enumerated: `ok / fail / unavailable`; a missing `asOf` is judged `unavailable` | not configured ⇒ `unavailable` (**not** a green 0/0/0) |
+| ⑦ **client assembly** (`group=client`) | the profile's `package.json` (`dsh.profile.bundles`) + each package entity's `dsh.client` / `exports["./client"]` + the `insert` names in a package's own `dsh.bundle.patch` | a bundle listed in the profile has no entity directory on disk, a patch `name` differs from the package's real name, or `dsh.client` is declared but the bundle is missing / `./client` is not exported = red | the `profile` source cannot be read ⇒ the whole group is `unavailable` (`deps: ['profile']`), **never green** |
+| ⑧ **cross-table admission consistency** (optional) | **the external validator you supply** | three states, explicitly enumerated: `ok / fail / unavailable`; a missing `asOf` is judged `unavailable` | not configured ⇒ `unavailable` (**not** a green 0/0/0) |
 
 **Design red line (throughout the repository)**: anything that cannot be read is shown as "not probeable + reason" — **never 0, never a pretend all-green**.
 The panel meta also carries a **self-attestation of configuration provenance** (which layer each configuration key was actually read from: CLI / environment variable / config file / auto-detection / built-in default). Look at it first when troubleshooting on a different machine.
@@ -115,7 +116,7 @@ Verification (no GUI needed):
 
 ```bash
 node "<data root>/profiles/web/node_modules/@kira905/dsh-ecosystem-panel/scripts/verify-state.mjs"
-# the terminal should print the six classes plus the configuration-provenance self-attestation
+# the terminal should print every group plus the configuration-provenance self-attestation
 ```
 
 > The package is published on npm (`@kira905/dsh-ecosystem-panel`): `npm install` only fetches the
@@ -182,7 +183,7 @@ DSH_ECOSYSTEM_PANEL_CONFIG=/path/to/my.config.json   # points at the copy you ed
 
 ## 5. Interface
 
-- Each of the six classes has its own tab; the small dot on a tab = the worst state of that class (red > yellow > green)
+- Each group has its own tab; the small dot on a tab = the worst state of that class (red > yellow > green)
 - Clicking "refresh" fetches the data again; `GET /state?refresh=1` forces a fresh lookup of the npm latest version (otherwise the 24 h cache is used); `GET /state?refresh=all` drops the whole cache and refetches (for troubleshooting, not for everyday clicks)
 - Colours: green = healthy / yellow = at risk or not judgeable / red = abnormal (a missing patch insert entity, for instance)
 - The panel's title and footer note can be overridden by configuration (`text.title` / `text.note` / `text.tabs`, delivered by the server through `meta.ui`)
@@ -219,9 +220,9 @@ warmup off       159 ms           10           10
 
 | Host package line | Status | Basis |
 |---|---|---|
-| **`0.2.0-rc.2`** | ✅ **Measured end-to-end (2026-10-16)** | **The baseline of the range this version declares in `peerDependencies`**: installed and exercised for real on an isolated instance (separate data root + port 3090) — `scripts/verify-state.mjs` (read-only, six check classes) **completed with rc=0**, reading that instance's data root and configuration provenance; the client half `client.js` appears in the plugin resource list of the instance's startup HTML |
-| later `0.2.x` | ⚠️ **Not measured; no promise** (declared upper bound `<0.3.0`) | — |
-| the `0.1.1-rc.2` / `0.1.5` lines | ⚠️ Historical static check (**this version no longer declares a 0.1.x range**) | see this section in `v0.4.3` and earlier |
+| **`0.2.0-rc.2`** | ✅ **Measured end-to-end (2026-10-16)** | **The measured baseline** (this version declares no `peerDependencies`; it only has `engines.node = ">=18.17"`, no `engines.dsh`): installed and exercised for real on an isolated instance (separate data root + port 3090) — `scripts/verify-state.mjs` (read-only, six check classes) **completed with rc=0**, reading that instance's data root and configuration provenance; the client half `client.js` appears in the plugin resource list of the instance's startup HTML |
+| later `0.2.x` | ⚠️ **Not measured; no promise** (no host range is declared at all — `engines.dsh` does not exist in this repo) | — |
+| the `0.1.1-rc.2` / `0.1.5` lines | ⚠️ Historical static check (**this version declares no `peerDependencies`** — the field was removed in 0.5.1) | see this section in `v0.4.3` and earlier |
 | the **readings** of the upgrade-check / decoupling-health cards | ⚠️ **Not calibrated on a 0.2.0 instance** | Since 0.1.5, client resources use a "roster + merged URL" scheme; whether these two cards read it completely is unverified — **the most likely symptom is conservative readings, not a crash** |
 | other | Unknown | self-test required |
 
@@ -231,7 +232,7 @@ warmup off       159 ms           10           10
 2. **The boot manifest is fetched from the host home page**, from the inline `__DSH_BOOT__` block — if the host changes that projection, ①'s "load state" becomes unknown (yellow).
 3. **③'s verdict depends entirely on the manifest you supply**: this repository **embeds no patch manifest** for any environment, so a wrong manifest produces wrong reports.
 4. **⑤'s colour does not come from this panel**: it comes from the tier CLI you configure (the single source of judgement). The panel only renders it and never guesses a colour.
-5. **⑥⑦ depend on external scripts**, which this repository does not ship; when they are not configured the corresponding classes only show a degradation notice.
+5. **⑥⑧ depend on external scripts**, which this repository does not ship; when they are not configured the corresponding classes only show a degradation notice.
 6. **The upgrade check reaches the npm registry** (`registry.npmjs.org`) and caches its result for 24 h; when offline it shows "remote lookup failed" and keeps using the cache.
 7. **Read-only**: the panel has no write entry point at all (the only file it writes is the upgrade check's own cache).
 8. **The front end supports the web platform only** (`dsh.client.inject` is empty; it depends on no client package).
@@ -272,12 +273,12 @@ node scripts/test-warmup-negctl.mjs # first-screen item ②: warmup negative con
 node scripts/test-singleflight.mjs  # first-screen item ③: single-flight
 node scripts/test-degrade.mjs       # first-screen item ③: sharding + timeout budget + partial degradation
 node scripts/sim-selfcheck.mjs --since <commit>   # line-level same-source ratio of new files (< 50% to pass)
-node scripts/verify-state.mjs       # read-only health check of the current instance (six classes + provenance + three-bucket hit rate)
+node scripts/verify-state.mjs       # read-only health check of the current instance (all groups + provenance + three-bucket hit rate)
 # or all at once:
 npm run test:all
 ```
 
-`test-fixture.mjs` builds a minimal data root on the spot (a fake profile / fake plugin entities / fake skills / four external tool stubs), asserts that all six classes produce a result, and specifically verifies that "missing data always degrades explicitly".
+`test-fixture.mjs` builds a minimal data root on the spot (a fake profile / fake plugin entities / fake skills / four external tool stubs), asserts that every group produces a result, and specifically verifies that "missing data always degrades explicitly".
 
 ## 10. Related components
 
