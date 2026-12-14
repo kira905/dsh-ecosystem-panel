@@ -161,6 +161,7 @@ node "<数据根>/profiles/web/node_modules/@kira905/dsh-ecosystem-panel/scripts
 | `DSH_ECOSYSTEM_PANEL_HOME` | DSH 数据根 | `os.homedir()/.dsh`（`DSH_HOME` 同效、优先级更低） |
 | `DSH_ECOSYSTEM_PANEL_PROFILE` | profile 名 | `web` |
 | `DSH_ECOSYSTEM_PANEL_WEB_URL` | 本实例基址（抓 boot 清单用） | `DSH_WEB_URL`，否则 `http://127.0.0.1:3080` |
+| `bootHeaders`（环境变量 `DSH_ECOSYSTEM_PANEL_BOOT_HEADERS` 写 JSON 对象串） | 抓 boot 清单时附加的请求头，如 `{"cookie":"…"}`；只走 HTTP 回退路径（宿主有同进程 `clientModules.graph()` 时优先走同进程） | 空（不带任何头，行为与旧版一致） |
 | `DSH_ECOSYSTEM_PANEL_TOOLS_DIR` | 外部工具目录（**不自动探测**） | 空 ⇒ 依赖它的类目降级 |
 | `DSH_ECOSYSTEM_PANEL_MAIN_NM` | 宿主主包 node_modules | 按全局 npm 布局探测；探测不到即判不可用 |
 | `DSH_ECOSYSTEM_PANEL_CONFIG` | 配置文件 JSON 路径 | 空 |

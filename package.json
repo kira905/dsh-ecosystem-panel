@@ -36,7 +36,8 @@
     "test:singleflight": "node scripts/test-singleflight.mjs",
     "test:degrade": "node scripts/test-degrade.mjs",
     "test:fail-soft": "node scripts/test-fail-soft.mjs",
-    "test:all": "node scripts/test-fixture.mjs && node scripts/test-swr.mjs && node scripts/test-warmup-negctl.mjs && node scripts/test-singleflight.mjs && node scripts/test-degrade.mjs && node scripts/test-fail-soft.mjs",
+    "test:boot-auth": "node scripts/test-boot-auth.mjs",
+    "test:all": "node scripts/test-fixture.mjs && node scripts/test-swr.mjs && node scripts/test-warmup-negctl.mjs && node scripts/test-singleflight.mjs && node scripts/test-degrade.mjs && node scripts/test-fail-soft.mjs && node scripts/test-boot-auth.mjs",
     "sim": "node scripts/sim-selfcheck.mjs",
     "state": "node scripts/verify-state.mjs"
   },

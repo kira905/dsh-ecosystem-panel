@@ -134,6 +134,7 @@ Precedence (**per key, independently**): `explicit input (plugin config / call a
 | `DSH_ECOSYSTEM_PANEL_HOME` | DSH data root | `os.homedir()/.dsh` (`DSH_HOME` has the same effect, at lower precedence) |
 | `DSH_ECOSYSTEM_PANEL_PROFILE` | profile name | `web` |
 | `DSH_ECOSYSTEM_PANEL_WEB_URL` | base URL of this instance (used to fetch the boot manifest) | `DSH_WEB_URL`, otherwise `http://127.0.0.1:3080` |
+| `bootHeaders` (or `DSH_ECOSYSTEM_PANEL_BOOT_HEADERS` holding a JSON object string) | extra request headers for fetching the boot manifest, e.g. `{"cookie":"…"}`; used only on the HTTP fallback path (in-process `clientModules.graph()` is preferred when the host provides it) | empty (no extra headers; behaviour matches previous versions) |
 | `DSH_ECOSYSTEM_PANEL_TOOLS_DIR` | external tools directory (**never auto-detected**) | empty ⇒ the classes that depend on it degrade |
 | `DSH_ECOSYSTEM_PANEL_MAIN_NM` | host package `node_modules` | detected from the global npm layout; unusable when detection fails |
 | `DSH_ECOSYSTEM_PANEL_CONFIG` | path to the JSON configuration file | empty |
