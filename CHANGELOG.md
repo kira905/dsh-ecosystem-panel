@@ -2,6 +2,23 @@
 
 本仓遵循 [SemVer](https://semver.org/lang/zh-CN/)：使用者可见的行为变化才升主版本/次版本，纯内部重构走修订号。
 
+## [0.5.8] - 2026-12-15
+
+### 修复（使用者可见）
+
+- **鉴权宿主上 boot 清单恒 401 ⇒ 面板里永远是「加载状态未知」**（issue #1）：`lib/state.js#fetchBootEntries`
+  原来只发不带任何凭据的 `fetch`。现在**同进程优先**读宿主公开的 `ctx.clientModules.graph()`
+  （不打 HTTP、不需要凭据）；旧宿主没有该服务时回退 HTTP，并支持新配置键 `bootHeaders`
+  （插件 config 对象 / 环境变量 `DSH_ECOSYSTEM_PANEL_BOOT_HEADERS` 写 JSON 对象串 / 配置文件同名键），
+  例如 `{"cookie":"…"}`。
+- **不配 = 原行为**：不带任何头；401 仍是 `bootEntries: null` + 黄·未知（绝不降级成 0 条）。
+  配错凭据仍 401，错误文案会写明「已带 bootHeaders，但未被接受」。`meta.config` 只列头名、不泄露值。
+
+### 测试
+
+- 新增 `scripts/test-boot-auth.mjs` 36 条（配置层 / 401 HTTP 回退 / 同进程优先 / 预热透传）；
+  `npm run test:all` 合计 180 通过 / 0 失败；`npm run verify` 脱敏扫描 28 文件 / 命中 0。
+
 ## [0.5.7] - 2026-11-09
 
 ### 修复（使用者可见）
