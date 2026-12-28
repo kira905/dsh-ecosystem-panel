@@ -13,11 +13,18 @@
   例如 `{"cookie":"…"}`。
 - **不配 = 原行为**：不带任何头；401 仍是 `bootEntries: null` + 黄·未知（绝不降级成 0 条）。
   配错凭据仍 401，错误文案会写明「已带 bootHeaders，但未被接受」。`meta.config` 只列头名、不泄露值。
+- **「插件挂载不上」两条误判**（issue #1 附带报告）：`collectClientGraph()` 的 B 层现在认 insert.name 的
+  两种宿主合法写法 —— 相对路径（相对 patch 文件所在目录，如 `./index.js`）与包内子路径导出
+  （如 `billion-context/dsh-compaction-gate`，含 `@scope/pkg/sub` 与 `exports` 的 `./*` 通配）——不再误红。
+  解析不到的仍判红，但文案改成针对该写法的建议，不再叫用户「改成包真名」。
+- **随机端口实例的 webUrl 提示**（issue #1 附带报告）：`README.md` / `README.en.md` 配置表点明
+  「端口必须显式配置」；抓取失败时 `bootError` 也提示核对 `webUrl`。
 
 ### 测试
 
-- 新增 `scripts/test-boot-auth.mjs` 36 条（配置层 / 401 HTTP 回退 / 同进程优先 / 预热透传）；
-  `npm run test:all` 合计 180 通过 / 0 失败；`npm run verify` 脱敏扫描 28 文件 / 命中 0。
+- 新增 `scripts/test-boot-auth.mjs` 36 条（配置层 / 401 HTTP 回退 / 同进程优先 / 预热透传）、
+  `scripts/test-insert-spec.mjs` 13 条（insert.name 两种合法写法 + 反例）；
+  `npm run test:all` 合计 193 通过 / 0 失败；`npm run verify` 脱敏扫描 29 文件 / 7242 行 / 命中 0。
 
 ## [0.5.7] - 2026-11-09
 
