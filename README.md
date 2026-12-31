@@ -78,8 +78,7 @@ GET /api/dsh-ecosystem-panel/state
 - **首屏怎么取数（SWR / 周期预热 / 分片 + 单飞 + 超时预算 + 局部降级）** → 见《只读监控面板的设计纪律》**§3.2「处置：分片 + TTL + 单飞 + 超时预算」**（**TTL = 300 s** 的出处就在这一节：「复用既有五分钟节奏，不新增定时作业」）；同篇 §3.2 末尾「缓存只走 TTL + 单飞、不加 HTTP 缓存协商」也是本实现的取舍依据（见本 README §5.1）
 - **它与宿主版本的兼容区间** → 见《多机交接与云中继》**§4.5「兼容性要求」**（另见本 README 第 6 节「兼容性」）
 - **本组件特有的坑与实测** → 见本 README「已知限制」一节；另见《只读监控面板的设计纪律》**§7 设计教训汇总**（三次"静默不报"的来历）
-- **文档仓地址** → Gitee（镜像）<https://gitee.com/kira905/ops-handoff-design>
-  ｜ GitHub（主）<https://github.com/kira905/ops-handoff-design>
+- **文档仓地址** → GitHub <https://github.com/kira905/ops-handoff-design>
   （文档仓的组件索引表回指本仓；两仓互链、版本各自独立）
 
 > 设计稿里不写具体仓库地址（写死即死链），实现清单统一收在文档仓的组件索引表里——本仓只负责回链章节。
@@ -327,15 +326,14 @@ npm run test:all
 ## 10. 相关组件
 
 同属 DSH 生态的伴生组件，各自独立仓、独立版本、许可各自独立；它们都回链到同一份文档仓
-[`ops-handoff-design`](https://github.com/kira905/ops-handoff-design)
-（Gitee 镜像 <https://gitee.com/kira905/ops-handoff-design>）：
+[`ops-handoff-design`](https://github.com/kira905/ops-handoff-design)：
 
 | 组件仓 | 做什么 | 与本组件的关系 |
 |---|---|---|
 | `dsh-ecosystem-panel` | 只读生态总览面板 | **本仓** |
 | [`dsh-butler-archive`](https://github.com/kira905/dsh-butler-archive) | 会话归档管理（列表 / 预览 / 恢复 / 删除 + 可选自动归档） | 它是**本面板第 ③ 类的观察对象之一**：靠 `cordis.patch.yml` 的 insert 注册，实体缺失时本面板报 🔴 |
 | [`dsh-session-title-live`](https://github.com/kira905/dsh-session-title-live) | 会话标题跟着对话实时更新 | 同样靠 `cordis.patch.yml` 的 insert 注册（无 client 半）；「插件到底加载上了没有」由本面板第 ① 类回答 |
-| [`dsh-diagnostic-tools`](https://github.com/kira905/dsh-diagnostic-tools) | 诊断取证工具组：依赖闭包体检 + 会话图片附件对账 | 分工互补：本面板回答**「今天怎么样」**（持续、只读、三色），它回答**「具体坏在哪、怎么修」**（离线、可复跑、带修法与回滚清单）——两者都只诊断 |
+| [`dsh-diagnostic-tools`](https://github.com/kira905/dsh-diagnostic-tools)（已归档·只读） | 诊断取证工具组：依赖闭包体检 + 会话图片附件对账 | 分工互补：本面板回答**「今天怎么样」**（持续、只读、三色），它回答**「具体坏在哪、怎么修」**（离线、可复跑、带修法与回滚清单）——两者都只诊断 |
 | [`dsh-task-board-local`](https://github.com/kira905/dsh-task-board-local) | 自维护任务看板（卡片 = 一次真实会话 + 人工验收闸） | 它是本面板**第 ① / ③ 类体检对象的典型**：自研 + 靠 `cordis.patch.yml` 的 insert 注册——插件装载状态与补丁健康这两类静默故障，在本面板上一眼看得到 |
 | [`dsh-firstaid`](https://github.com/kira905/dsh-firstaid) | 零依赖急救台：起不来 / 假死 / 要撤销改动 / 数据被删四类现场压成一个入口 | 应急预案：**本面板自己也可能是坏掉的那个**（面板要起不来或者数据取不到，你没法用它诊断它），那时换它出场 |
 
